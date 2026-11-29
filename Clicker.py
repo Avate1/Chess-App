@@ -26,9 +26,9 @@ class clicker:
     def update_mouse(self, pos):
         self.mouseX, self.mouseY = pos  # (xcord, ycord) links to the pseudocode with getting position of desired movement
 
-    def save_inital(self, pos):
-        self.initial_row = pos[1] // SQSIZE
-        self.initial_col = pos[0] // SQSIZE
+    def save_inital(self, row, col):  # board square the drag started from
+        self.initial_row = row
+        self.initial_col = col
 
     def drag_piece(self, piece):  # Upon click drags piece
         self.piece = piece

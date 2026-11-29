@@ -1,29 +1,27 @@
+import argparse
 import sys
 
 import pygame
 
 from const import *
 from game import Game
-from square import Square
-from move import Move
 
 
 class Main:
 
-    def __init__(self, muted=False):
+    def __init__(self, muted=False, ai_color=None, ai_level='medium'):
         pygame.init()
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
         pygame.display.set_caption('Castle Creeper - Chess')
         self.clock = pygame.time.Clock()
-        self.game = Game(muted)
+        self.game = Game(muted, ai_color, ai_level)
 
     def mainloop(self):
         screen = self.screen
+        game = self.game
 
         while True:
-            # the game object can be replaced on restart, so look it up every frame
-            game = self.game
-            board = game.board
+            board = game.board  # the board object changes on undo / new game
             clicker = game.clicker
 
             for event in pygame.event.get():
@@ -34,69 +32,77 @@ class Main:
                     sys.exit()
 
                 elif event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_r:  # restart
-                        game.reset()
-                        break
-                    elif event.key == pygame.K_ESCAPE:
+                    keys = {pygame.K_r: 'new', pygame.K_u: 'undo', pygame.K_f: 'flip',
+                            pygame.K_t: 'theme', pygame.K_m: 'sound'}
+                    if event.key == pygame.K_ESCAPE:
                         pygame.quit()
                         sys.exit()
+                    elif event.key == pygame.K_z and event.mod & pygame.KMOD_CTRL:
+                        game.do_action('undo')
+                    elif event.key in keys:
+                        game.do_action(keys[event.key])
+                    break  # board may have been replaced
 
-                elif game.game_over:
-                    continue  # ignore the mouse once the game has finished
-
-                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:  # left click
-                    clicker.update_mouse(event.pos)  # gets the position of the mouse click
-
-                    clicked_row = clicker.mouseY // SQSIZE
-                    clicked_col = clicker.mouseX // SQSIZE
-
-                    # Checks for if the square has a piece
-                    if Square.in_range(clicked_row, clicked_col) and board.squares[clicked_row][clicked_col].has_piece():
-                        piece = board.squares[clicked_row][clicked_col].piece
-                        # valid piece (color) ?
-                        if piece.color == game.next_player:
-                            board.calc_move(piece, clicked_row, clicked_col, bool=True)
-                            clicker.save_inital(event.pos)  # saves the initial square in case of an invalid move
-                            clicker.drag_piece(piece)  # saves the piece clicked on to be dragged
-
-                # mouse motion
                 elif event.type == pygame.MOUSEMOTION:
+                    game.mouse_pos = event.pos
                     if clicker.dragging:
                         clicker.update_mouse(event.pos)  # updates the mouse so the piece follows it
+
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:  # left click
+                    x, y = event.pos
+                    if x >= BOARD_SIZE:  # side panel
+                        game.panel_click(event.pos)
+                        break
+                    if game.pending_promotion:
+                        game.promotion_click(event.pos)
+                        continue
+                    if not game.is_human_turn():
+                        continue
+
+                    row, col = game.to_board(event.pos)
+                    clicker.update_mouse(event.pos)
+
+                    # clicking a highlighted square moves the selected piece there (click-to-move)
+                    if game.selected and game.selected != (row, col) and game.try_move(row, col):
+                        continue
+
+                    piece = board.squares[row][col].piece
+                    if piece is not None and piece.color == game.next_player:
+                        game.select(row, col)
+                        clicker.save_inital(row, col)  # saves the initial square in case of an invalid move
+                        clicker.drag_piece(piece)  # saves the piece clicked on to be dragged
+                    else:
+                        game.deselect()
 
                 # click release
                 elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
                     if clicker.dragging:
                         clicker.update_mouse(event.pos)
-
-                        released_row = clicker.mouseY // SQSIZE
-                        released_col = clicker.mouseX // SQSIZE
-
-                        # create possible move
-                        initial = Square(clicker.initial_row, clicker.initial_col)
-                        final = Square(released_row, released_col)
-                        move = Move(initial, final)
-
-                        # valid move ?
-                        if board.valid_move(clicker.piece, move):
-                            captured = board.move(clicker.piece, move)
-
-                            # sounds
-                            game.play_sound(captured)
-
-                            # NEXT TURN
-                            game.next_turn()
-                        else:
-                            clicker.piece.clear_moves()
-
+                        x, y = event.pos
+                        dropped = False
+                        if x < BOARD_SIZE:
+                            row, col = game.to_board(event.pos)
+                            if (row, col) != (clicker.initial_row, clicker.initial_col):
+                                dropped = game.try_move(row, col, animate=False)
+                                if not dropped:
+                                    game.deselect()
                         clicker.undrag_piece()
+                        # dropping back on the same square keeps it selected for click-to-move
+
+            game.update()
 
             # draw everything
-            self.game.show_all(screen)
+            game.show_all(screen)
             pygame.display.update()
             self.clock.tick(60)
 
 
 if __name__ == '__main__':
-    main = Main(muted='--mute' in sys.argv)
+    parser = argparse.ArgumentParser(description='Castle Creeper chess')
+    parser.add_argument('--mute', action='store_true', help='start with sound off')
+    parser.add_argument('--ai', choices=['white', 'black'], help='colour the computer plays')
+    parser.add_argument('--level', choices=list(AI_LEVELS), default='medium', help='computer difficulty')
+    args = parser.parse_args()
+
+    main = Main(muted=args.mute, ai_color=args.ai, ai_level=args.level)
     main.mainloop()

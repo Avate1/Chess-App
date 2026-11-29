@@ -2,7 +2,10 @@ from const import *
 from square import Square
 from piece import *
 from move import Move
-import copy
+
+PROMOTION_PIECES = {'queen': Queen, 'rook': Rook, 'bishop': Bishop, 'knight': Knight}
+PIECE_LETTERS = {'king': 'K', 'queen': 'Q', 'rook': 'R', 'bishop': 'B', 'knight': 'N', 'pawn': ''}
+FILES = 'abcdefgh'
 
 
 class board:
@@ -17,49 +20,64 @@ class board:
     # making moves
     # ------------------------------------------------------------------
 
-    def move(self, piece, move, testing=False):
-        """Applies a move to the board. Returns True if a piece was captured."""
+    def _make(self, move):
+        """Plays a move on the board and returns a record that _unmake can use to undo it.
+        Used both for real moves and for 'what if' moves when checking legality / by the AI."""
         initial = move.initial
         final = move.final
+        piece = self.squares[initial.row][initial.col].piece
+        record = {'piece': piece, 'moved': piece.moved, 'last_move': self.last_move,
+                  'changes': [], 'rook': None}
 
-        captured = self.squares[final.row][final.col].has_piece()
+        def set_square(row, col, p):
+            record['changes'].append((row, col, self.squares[row][col].piece))
+            self.squares[row][col].piece = p
+
+        captured = self.squares[final.row][final.col].piece
 
         # en passant: pawn moves diagonally onto an empty square
-        if isinstance(piece, Pawn) and initial.col != final.col and not captured:
-            self.squares[initial.row][final.col].piece = None
-            captured = True
+        if isinstance(piece, Pawn) and initial.col != final.col and captured is None:
+            captured = self.squares[initial.row][final.col].piece
+            set_square(initial.row, final.col, None)
 
-        # console board move update
-        self.squares[initial.row][initial.col].piece = None
-        self.squares[final.row][final.col].piece = piece
+        set_square(initial.row, initial.col, None)
 
-        # pawn promotion (always promotes to a queen)
+        # pawn promotion
+        new_piece = piece
         if isinstance(piece, Pawn) and final.row in (0, 7):
-            self.squares[final.row][final.col].piece = Queen(piece.color)
-            self.squares[final.row][final.col].piece.moved = True
+            new_piece = PROMOTION_PIECES[move.promotion or 'queen'](piece.color)
+            new_piece.moved = True
+        set_square(final.row, final.col, new_piece)
 
         # castling: king moves two squares, so move the rook next to it
         if isinstance(piece, King) and abs(final.col - initial.col) == 2:
-            if final.col > initial.col:  # king side
-                rook_from, rook_to = 7, 5
-            else:  # queen side
-                rook_from, rook_to = 0, 3
+            rook_from, rook_to = (7, 5) if final.col > initial.col else (0, 3)
             rook = self.squares[initial.row][rook_from].piece
-            self.squares[initial.row][rook_from].piece = None
-            self.squares[initial.row][rook_to].piece = rook
-            if rook:
+            if rook is not None:
+                record['rook'] = (rook, rook.moved)
                 rook.moved = True
+            set_square(initial.row, rook_from, None)
+            set_square(initial.row, rook_to, rook)
 
-        # move
         piece.moved = True
-
-        # clear valid moves
-        piece.clear_moves()
-
-        # set last move
         self.last_move = move
+        record['captured'] = captured
+        return record
 
-        return captured
+    def _unmake(self, record):
+        for row, col, p in reversed(record['changes']):
+            self.squares[row][col].piece = p
+        record['piece'].moved = record['moved']
+        if record['rook'] is not None:
+            rook, moved = record['rook']
+            rook.moved = moved
+        self.last_move = record['last_move']
+
+    def move(self, piece, move):
+        """Applies a move for real. Returns True if a piece was captured."""
+        record = self._make(move)
+        piece.clear_moves()
+        return record['captured'] is not None
 
     def valid_move(self, piece, move):
         return move in piece.moves
@@ -70,25 +88,56 @@ class board:
 
     def in_check(self, piece, move):
         """Would making this move leave the moving side's king in check?"""
-        temp_board = copy.deepcopy(self)
-        temp_piece = temp_board.squares[move.initial.row][move.initial.col].piece
-        temp_board.move(temp_piece, move, testing=True)
-        return temp_board.king_in_check(piece.color)
+        record = self._make(move)
+        result = self.king_in_check(piece.color)
+        self._unmake(record)
+        return result
 
     def square_attacked(self, row, col, color):
-        """Is the square (row, col) attacked by any piece that is not `color`?"""
-        for r in range(ROWS):
-            for c in range(COLS):
-                if self.squares[r][c].has_oponent_piece(color):
-                    p = self.squares[r][c].piece
-                    saved_moves = p.moves
-                    p.moves = []
-                    self.calc_move(p, r, c, bool=False)
-                    attacks = p.moves
-                    p.moves = saved_moves
-                    for m in attacks:
-                        if m.final.row == row and m.final.col == col:
+        """Is the square (row, col) attacked by any piece that is not `color`?
+        Looks outwards from the square instead of generating every enemy move."""
+        sq = self.squares
+
+        def enemy(r, c, names):
+            p = sq[r][c].piece
+            return p is not None and p.color != color and p.name in names
+
+        # knights
+        for dr, dc in ((-2, 1), (-1, 2), (1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1)):
+            r, c = row + dr, col + dc
+            if 0 <= r < 8 and 0 <= c < 8 and enemy(r, c, ('knight',)):
+                return True
+
+        # pawns (an enemy pawn attacks diagonally towards us)
+        enemy_dir = 1 if color == 'white' else -1  # direction enemy pawns move in
+        r = row - enemy_dir
+        for c in (col - 1, col + 1):
+            if 0 <= r < 8 and 0 <= c < 8 and enemy(r, c, ('pawn',)):
+                return True
+
+        # enemy king next to the square
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                if dr == 0 and dc == 0:
+                    continue
+                r, c = row + dr, col + dc
+                if 0 <= r < 8 and 0 <= c < 8 and enemy(r, c, ('king',)):
+                    return True
+
+        # sliding pieces: rooks/queens in straight lines, bishops/queens diagonally
+        for directions, names in ((((-1, 0), (1, 0), (0, -1), (0, 1)), ('rook', 'queen')),
+                                  (((-1, -1), (-1, 1), (1, -1), (1, 1)), ('bishop', 'queen'))):
+            for dr, dc in directions:
+                r, c = row + dr, col + dc
+                while 0 <= r < 8 and 0 <= c < 8:
+                    p = sq[r][c].piece
+                    if p is not None:
+                        if p.color != color and p.name in names:
                             return True
+                        break
+                    r += dr
+                    c += dc
+
         return False
 
     def find_king(self, color):
@@ -132,13 +181,90 @@ class board:
             return True
         return False
 
+    def position_key(self, next_player):
+        """A string describing the position, used to spot threefold repetition."""
+        parts = []
+        for row in range(ROWS):
+            for col in range(COLS):
+                p = self.squares[row][col].piece
+                if p is None:
+                    parts.append('.')
+                else:
+                    letter = PIECE_LETTERS[p.name] or 'P'
+                    letter = letter if p.color == 'white' else letter.lower()
+                    # kings/rooks that haven't moved matter for castling rights
+                    if p.name in ('king', 'rook') and not p.moved:
+                        letter += '*'
+                    parts.append(letter)
+        parts.append(next_player)
+        lm = self.last_move
+        if lm is not None:
+            p = self.squares[lm.final.row][lm.final.col].piece
+            if isinstance(p, Pawn) and abs(lm.final.row - lm.initial.row) == 2:
+                parts.append(f'ep{lm.final.col}')
+        return ''.join(parts)
+
+    # ------------------------------------------------------------------
+    # notation
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def square_name(row, col):
+        return f'{FILES[col]}{8 - row}'
+
+    def san(self, move):
+        """Standard algebraic notation for a legal move (e.g. Nf3, exd5, O-O, e8=Q+).
+        Call this BEFORE the move is played."""
+        initial, final = move.initial, move.final
+        piece = self.squares[initial.row][initial.col].piece
+        target = self.squares[final.row][final.col].piece
+        dest = self.square_name(final.row, final.col)
+
+        if isinstance(piece, King) and abs(final.col - initial.col) == 2:
+            text = 'O-O' if final.col > initial.col else 'O-O-O'
+        elif isinstance(piece, Pawn):
+            capture = initial.col != final.col
+            text = (FILES[initial.col] + 'x' if capture else '') + dest
+            if final.row in (0, 7):
+                text += '=' + PIECE_LETTERS[move.promotion or 'queen']
+        else:
+            # if another piece of the same type can also reach the square, say which one moved
+            others = []
+            for row in range(ROWS):
+                for col in range(COLS):
+                    p = self.squares[row][col].piece
+                    if (p is not None and p is not piece and p.name == piece.name
+                            and p.color == piece.color):
+                        saved = p.moves
+                        self.calc_move(p, row, col, bool=True)
+                        if any(m.final == final for m in p.moves):
+                            others.append((row, col))
+                        p.moves = saved
+            extra = ''
+            if others:
+                if all(c != initial.col for r, c in others):
+                    extra = FILES[initial.col]
+                elif all(r != initial.row for r, c in others):
+                    extra = str(8 - initial.row)
+                else:
+                    extra = self.square_name(initial.row, initial.col)
+            text = PIECE_LETTERS[piece.name] + extra + ('x' if target else '') + dest
+
+        # check / checkmate suffix
+        record = self._make(move)
+        opponent = 'black' if piece.color == 'white' else 'white'
+        if self.king_in_check(opponent):
+            text += '+' if self.has_valid_moves(opponent) else '#'
+        self._unmake(record)
+        return text
+
     # ------------------------------------------------------------------
     # move generation
     # ------------------------------------------------------------------
 
     def calc_move(self, piece, row, col, bool=True):  # calculates valid moves
         # bool=True  -> only legal moves (doesn't leave own king in check)
-        # bool=False -> all pseudo-legal moves (used for attack detection)
+        # bool=False -> all pseudo-legal moves
 
         piece.clear_moves()
 
@@ -267,7 +393,7 @@ class board:
                         final = Square(possible_move_row, possible_move_col, final_piece)
                         add(Move(initial, final))
 
-            # castling (only when checking legal moves, to avoid recursion)
+            # castling (only when checking legal moves)
             if bool and not piece.moved and not self.king_in_check(piece.color):
                 # (rook column, squares that must be empty, squares the king passes over)
                 options = [
@@ -281,12 +407,7 @@ class board:
                     if not all(self.squares[row][c].isempty() for c in empty_cols):
                         continue
                     # king may not pass through or land on an attacked square
-                    safe = True
-                    for c in path_cols:
-                        if self.in_check(piece, Move(Square(row, col), Square(row, c))):
-                            safe = False
-                            break
-                    if safe:
+                    if all(not self.square_attacked(row, c, piece.color) for c in path_cols):
                         final_col = path_cols[-1]
                         piece.add_move(Move(Square(row, col), Square(row, final_col)))
 

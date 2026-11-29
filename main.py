@@ -43,6 +43,7 @@ class Stats(Screen):
         self.ids.white_wins.text = f"White wins: {stats['white']}"
         self.ids.black_wins.text = f"Black wins: {stats['black']}"
         self.ids.draws.text = f"Draws: {stats['draw']}"
+        self.ids.vs_computer.text = f"vs Computer - You {stats['player_wins']} : {stats['computer_wins']} Computer"
 
 
 class WindowManager(ScreenManager):
@@ -51,6 +52,7 @@ class WindowManager(ScreenManager):
 
 class MainApp(MDApp):
     muted = False
+    play_as = "white"
 
     def build(self):
         Window.size = [800, 800]
@@ -73,16 +75,24 @@ class MainApp(MDApp):
         button.text = "Unmute" if self.muted else "Mute"
         button.icon = "volume-high" if self.muted else "volume-mute"
 
-    def open(self):
+    def toggle_side(self):
+        self.play_as = "black" if self.play_as == "white" else "white"
+        self.root.get_screen("Play").ids.side.text = f"Playing as: {self.play_as.capitalize()}"
+
+    def open(self, level=None):
         # launch the pygame chess board as its own process using the same Python
+        # level=None means two player, otherwise play against the computer
         args = [sys.executable, os.path.join(BASE_DIR, 'ChessEngine.py')]
+        if level is not None:
+            computer = "black" if self.play_as == "white" else "white"
+            args += ["--ai", computer, "--level", level]
         if self.muted:
             args.append('--mute')
         subprocess.Popen(args, cwd=BASE_DIR)
 
     @staticmethod
     def read_stats():
-        stats = {'white': 0, 'black': 0, 'draw': 0}
+        stats = {'white': 0, 'black': 0, 'draw': 0, 'player_wins': 0, 'computer_wins': 0}
         try:
             with open(os.path.join(BASE_DIR, 'stats.txt')) as f:
                 for line in f:

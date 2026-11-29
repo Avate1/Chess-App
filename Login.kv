@@ -45,7 +45,7 @@ WindowManager:
             width: 500
             font_size: 36
             pos_hint: {"center_x": 0.5}
-            on_press: app.open()
+            on_press: app.root.current = "Play"
 
 
 
@@ -242,6 +242,14 @@ WindowManager:
             font_size: 36
             pos_hint: {"center_x": 0.5}
 
+        MDLabel:
+            id: vs_computer
+            text: "vs Computer - You 0 : 0 Computer"
+            size_hint_x: None
+            width: 600
+            font_size: 30
+            pos_hint: {"center_x": 0.5}
+
         MDRoundFlatIconButton:
             id: Quit
             text: "Back"
@@ -289,3 +297,76 @@ WindowManager:
             font_size: 36
             pos_hint: {"center_x": 0.5}
             on_press: app.root.current = "Profile"
+
+<Play>:
+
+    name: "Play"
+
+    MDCard:
+        size_hint: None, None
+        size: 700, 680
+        pos_hint: {"center_x": 0.5, "center_y": 0.5}
+        elevation: 10
+        padding: 25
+        spacing: 18
+        orientation: 'vertical'
+
+        MDLabel:
+            text: "Choose a game"
+            font_size: 50
+            halign: 'center'
+
+        MDRoundFlatIconButton:
+            text: "Two Player"
+            icon: "account-multiple"
+            size_hint_x: None
+            width: 500
+            font_size: 32
+            pos_hint: {"center_x": 0.5}
+            on_press: app.open()
+
+        MDRoundFlatIconButton:
+            text: "vs Computer - Easy"
+            icon: "robot-happy"
+            size_hint_x: None
+            width: 500
+            font_size: 32
+            pos_hint: {"center_x": 0.5}
+            on_press: app.open("easy")
+
+        MDRoundFlatIconButton:
+            text: "vs Computer - Medium"
+            icon: "robot"
+            size_hint_x: None
+            width: 500
+            font_size: 32
+            pos_hint: {"center_x": 0.5}
+            on_press: app.open("medium")
+
+        MDRoundFlatIconButton:
+            text: "vs Computer - Hard"
+            icon: "robot-angry"
+            size_hint_x: None
+            width: 500
+            font_size: 32
+            pos_hint: {"center_x": 0.5}
+            on_press: app.open("hard")
+
+        MDRoundFlatIconButton:
+            id: side
+            text: "Playing as: White"
+            icon: "chess-king"
+            size_hint_x: None
+            width: 500
+            font_size: 32
+            pos_hint: {"center_x": 0.5}
+            on_press: app.toggle_side()
+
+        MDRoundFlatIconButton:
+            text: "Back"
+            icon: "backburger"
+            size_hint_x: None
+            width: 500
+            font_size: 32
+            pos_hint: {"center_x": 0.5}
+            on_press: app.root.current = "Menu"

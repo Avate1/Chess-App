@@ -1,10 +1,11 @@
 class Move:
 
-    def __init__(self, initial, final):
+    def __init__(self, initial, final, promotion=None):
         # initial and final are squares
         self.initial = initial
         self.final = final
-
+        # piece name a pawn turns into on the last rank ('queen', 'rook', 'bishop', 'knight')
+        self.promotion = promotion
 
     def __str__(self):
         s = ''
