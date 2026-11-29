@@ -1,372 +1,622 @@
-WindowManager:
+#:import dp kivy.metrics.dp
+#:import FadeTransition kivy.uix.screenmanager.FadeTransition
+#:import os os
 
+WindowManager:
+    transition: FadeTransition(duration=0.15)
     Menu:
-    Setting:
     Play:
+    Setting:
     Profile:
     Stats:
     Account:
 
 
+# ======================================================================
+# reusable pieces
+# ======================================================================
+
+<Txt@Label>:
+    color: app.text_color
+    font_name: 'Roboto'
+    font_size: '16sp'
+    halign: 'left'
+    valign: 'middle'
+    text_size: self.width, None
+    size_hint_y: None
+    height: self.texture_size[1]
+
+<Muted@Txt>:
+    color: app.muted_color
+    font_size: '15sp'
+
+<Heading@Txt>:
+    font_name: 'RobotoBlack'
+    font_size: '34sp'
+
+<Section@Txt>:
+    font_name: 'RobotoMedium'
+    font_size: '13sp'
+    color: app.muted_color
+
+<Gap@Widget>:
+    size_hint_y: None
+    height: dp(10)
+
+<Card@BoxLayout>:
+    padding: dp(20), dp(14)
+    spacing: dp(16)
+    size_hint_y: None
+    height: dp(76)
+    canvas.before:
+        Color:
+            rgba: app.surface_color
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(16)]
+
+<CardIcon@MDIcon>:
+    theme_text_color: 'Custom'
+    text_color: app.accent_color
+    font_size: '28sp'
+    size_hint: None, None
+    size: dp(36), dp(36)
+    halign: 'center'
+    pos_hint: {'center_y': .5}
+
+<MenuButton>:
+    size_hint_y: None
+    height: dp(78) if root.sub else dp(60)
+    padding: dp(20), dp(10)
+    spacing: dp(16)
+    canvas.before:
+        Color:
+            rgba: app.accent_color if (root.primary or root.selected) else (app.hover_color if (root.hovering or root.state == 'down') else app.surface_color)
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(16)]
+        Color:
+            rgba: (1, 1, 1, 0.18) if (root.primary and root.hovering) else (0, 0, 0, 0)
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(16)]
+    MDIcon:
+        icon: root.icon
+        theme_text_color: 'Custom'
+        text_color: (1, 1, 1, 1) if (root.primary or root.selected) else app.accent_color
+        font_size: '28sp'
+        size_hint: None, None
+        size: dp(36), dp(36)
+        halign: 'center'
+        pos_hint: {'center_y': .5}
+    BoxLayout:
+        orientation: 'vertical'
+        size_hint_y: None
+        height: self.minimum_height
+        pos_hint: {'center_y': .5}
+        spacing: dp(2)
+        Label:
+            text: root.text
+            font_name: 'RobotoMedium'
+            font_size: '19sp'
+            color: (1, 1, 1, 1) if (root.primary or root.selected) else app.text_color
+            halign: 'left'
+            text_size: self.width, None
+            size_hint_y: None
+            height: self.texture_size[1]
+        Label:
+            text: root.sub
+            font_size: '14sp'
+            color: (1, 1, 1, 0.85) if (root.primary or root.selected) else app.muted_color
+            halign: 'left'
+            text_size: self.width, None
+            size_hint_y: None
+            height: self.texture_size[1] if root.sub else 0
+            opacity: 1 if root.sub else 0
+    MDIcon:
+        icon: 'chevron-right'
+        theme_text_color: 'Custom'
+        text_color: (1, 1, 1, 1) if (root.primary or root.selected) else app.muted_color
+        font_size: '24sp'
+        size_hint: None, None
+        size: dp(24), dp(24)
+        pos_hint: {'center_y': .5}
+        opacity: 1 if root.sub else 0
+
+<Toggle>:
+    size_hint: None, None
+    size: dp(54), dp(30)
+    pos_hint: {'center_y': .5}
+    canvas:
+        Color:
+            rgba: app.accent_color if self.active else app.track_color
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(15)]
+        Color:
+            rgba: 1, 1, 1, 1
+        Ellipse:
+            pos: (self.right - dp(26), self.y + dp(4)) if self.active else (self.x + dp(4), self.y + dp(4))
+            size: dp(22), dp(22)
+
+<Swatch>:
+    size_hint: None, None
+    size: dp(34), dp(34)
+    pos_hint: {'center_y': .5}
+    canvas:
+        Color:
+            rgba: app.text_color if app.accent_name == self.name else (0, 0, 0, 0)
+        Line:
+            circle: self.center_x, self.center_y, dp(19)
+            width: dp(1.6)
+        Color:
+            rgba: self.swatch_color
+        Ellipse:
+            pos: (self.x + dp(2), self.y + dp(2)) if self.hovering else (self.x + dp(4), self.y + dp(4))
+            size: (dp(30), dp(30)) if self.hovering else (dp(26), dp(26))
+
+<StatTile@BoxLayout>:
+    value: '0'
+    label: ''
+    icon: 'chess-pawn'
+    orientation: 'vertical'
+    padding: dp(18), dp(14)
+    spacing: dp(2)
+    canvas.before:
+        Color:
+            rgba: app.surface_color
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(16)]
+    MDIcon:
+        icon: root.icon
+        theme_text_color: 'Custom'
+        text_color: app.accent_color
+        font_size: '24sp'
+        size_hint_y: None
+        height: dp(28)
+    Label:
+        text: root.value
+        font_name: 'RobotoBlack'
+        font_size: '34sp'
+        color: app.text_color
+        halign: 'left'
+        text_size: self.width, None
+        size_hint_y: None
+        height: self.texture_size[1]
+    Label:
+        text: root.label
+        font_size: '14sp'
+        color: app.muted_color
+        halign: 'left'
+        text_size: self.width, None
+        size_hint_y: None
+        height: self.texture_size[1]
+
+# left-hand panel shown on every screen
+<Hero@BoxLayout>:
+    orientation: 'vertical'
+    size_hint_x: None
+    width: dp(460)
+    padding: dp(40), dp(44)
+    spacing: dp(6)
+    canvas.before:
+        Color:
+            rgba: app.hero_color
+        Rectangle:
+            pos: self.pos
+            size: self.size
+    BoxLayout:
+        size_hint_y: None
+        height: dp(48)
+        spacing: dp(10)
+        MDIcon:
+            icon: 'chess-rook'
+            theme_text_color: 'Custom'
+            text_color: app.accent_color
+            font_size: '40sp'
+            size_hint: None, None
+            size: dp(44), dp(48)
+        Label:
+            text: 'Castle Creeper'
+            font_name: 'RobotoBlack'
+            font_size: '30sp'
+            color: app.text_color
+            halign: 'left'
+            valign: 'middle'
+            text_size: self.size
+    Muted:
+        text: 'A chess game - Year 12 NEA project'
+    Widget:
+    Image:
+        source: os.path.join(app.directory, 'Assests', 'assets', 'images', 'menu_board.png')
+        size_hint_y: None
+        height: dp(400)
+        allow_stretch: True
+        keep_ratio: True
+    Widget:
+    Muted:
+        text: 'Two player - three computer levels - full chess rules'
+        font_size: '13sp'
+
+# title row with a back arrow
+<BackHeader@BoxLayout>:
+    title: ''
+    back: 'Menu'
+    size_hint_y: None
+    height: dp(56)
+    spacing: dp(6)
+    MDIconButton:
+        icon: 'arrow-left'
+        theme_icon_color: 'Custom'
+        icon_color: app.text_color
+        pos_hint: {'center_y': .5}
+        on_release: app.go(root.back)
+    Label:
+        text: root.title
+        font_name: 'RobotoBlack'
+        font_size: '32sp'
+        color: app.text_color
+        halign: 'left'
+        valign: 'middle'
+        text_size: self.size
+
+<Content@BoxLayout>:
+    orientation: 'vertical'
+    padding: dp(56), dp(48), dp(56), dp(40)
+    spacing: dp(12)
+
+<PageBg@BoxLayout>:
+    canvas.before:
+        Color:
+            rgba: app.bg_color
+        Rectangle:
+            pos: self.pos
+            size: self.size
 
 
-
-
-
-
-
+# ======================================================================
+# screens
+# ======================================================================
 
 <Menu>:
-    name: "Menu"
-    MDCard:
-        size_hint: None, None
-        size: 700, 600
-        pos_hint: {"center_x": 0.5, "center_y": 0.5}
-        elevation: 10
-        padding: 25
-        spacing: 25
-        orientation: 'vertical'
-
-        MDLabel:
-            id: welcome_label
-            font_style: 'H1'
-            text: "CASTLE CREEPER"
-            font_size: 65
-            halign: 'center'
-            size_hint_y: 100
-            height: self.texture_size[1]
-            padding_y: 15
-
-        MDRoundFlatIconButton:
-            id: Play
-            text: "Play"
-            icon: "chess-queen"
-            size_hint_x: None
-            width: 500
-            font_size: 36
-            pos_hint: {"center_x": 0.5}
-            on_press: app.root.current = "Play"
-
-
-
-
-
-        MDRoundFlatIconButton:
-            id: config
-            text: "Settings"
-
-            icon: "cog"
-
-            size_hint_x: None
-            width: 500
-            font_size: 36
-            on_press: app.root.current = "Settings"
-            pos_hint: {"center_x": 0.5}
-
-
-
-        MDRoundFlatIconButton:
-        MDRoundFlatIconButton:
-            id: profile
-            text: "Profile"
-            icon: "account"
-            size_hint_x: None
-            width: 500
-            font_size: 36
-            on_press: app.root.current = "Profile"
-            pos_hint: {"center_x": 0.5}
-
-        MDRoundFlatIconButton:
-            id: Quit
-            text: "Quit"
-            icon: "alpha-x-box"
-            size_hint_x: None
-            width: 500
-            font_size: 36
-            pos_hint: {"center_x": 0.5}
-            on_press: app.stop()
-
-<Setting>:
-    name: "Settings"
-    MDCard:
-        size_hint: None, None
-        size: 700, 600
-        pos_hint: {"center_x": 0.5, "center_y": 0.5}
-        elevation: 10
-        padding: 25
-        spacing: 25
-        orientation: 'vertical'
-
-        MDLabel:
-            id: welcome_label
-            font_style: 'H1'
-            text: "Settings"
-            font_size: 65
-            halign: 'center'
-            size_hint_y: 0
-
-        MDRoundFlatIconButton:
-            id: Mute
-            text: "Mute"
-            icon: "volume-mute"
-            size_hint_x: None
-            width: 500
-            font_size: 50
-            pos_hint: {"center_x": 0.5}
-            on_press: app.toggle_mute()
-
-
-        MDRoundFlatIconButton:
-            id: theme
-            text: "Theme"
-
-            icon: "lightbulb-on"
-
-            size_hint_x: None
-            width: 500
-            font_size: 50
-            on_release: app.switch_theme_style()
-            pos_hint: {"center_x": 0.5}
-
-
-        MDRoundFlatIconButton:
-            id: Quit
-            text: "Back"
-            icon: "backburger"
-            size_hint_x: None
-            width: 500
-            font_size: 50
-            pos_hint: {"center_x": 0.5}
-            on_press: app.root.current = "Menu"
-
-<Profile>:
-
-    name: "Profile"
-
-    MDCard:
-        size_hint: None, None
-        size: 700, 600
-        pos_hint: {"center_x": 0.5, "center_y": 0.5}
-        elevation: 10
-        padding: 25
-        spacing: 25
-        orientation: 'vertical'
-
-        MDLabel:
-            id: welcome_label
-            text: "Profile"
-            font_size: 60
-            halign: 'center'
-            size_hint_y: 100
-            height: self.texture_size[1]
-            padding_y: 15
-
-        MDRoundFlatIconButton:
-            id: user
-            text: "Account"
-            icon: "account-box"
-            size_hint_x: None
-            width: 500
-            font_size: 50
-            pos_hint: {"center_x": 0.5, "center_y": 0.7}
-            on_press: app.root.current = "Account"
-
-        MDRoundFlatIconButton:
-            id: stats
-            text: "Stats"
-            icon: "chart-bar"
-            size_hint_x: None
-            width: 500
-            font_size: 50
-            pos_hint: {"center_x": 0.5}
-            on_press: app.root.current = "Stats"
-
-
-        MDRoundFlatIconButton:
-            id: Quit
-            text: "Back"
-            icon: "backburger"
-            size_hint_x: None
-            width: 500
-            font_size: 50
-            pos_hint: {"center_x": 0.5}
-            on_press: app.root.current = "Menu"
-        Widget:
-            size_hint_y: None
-            height: 10
-
-<Stats>:
-
-    name: "Stats"
-
-    MDCard:
-        size_hint: None, None
-        size: 700, 600
-        pos_hint: {"center_x": 0.5, "center_y": 0.5}
-        elevation: 10
-        padding: 25
-        spacing: 25
-        orientation: 'vertical'
-
-        MDLabel:
-            id: welcome_label
-            text: "Stats: "
-            font_size: 40
-            halign: 'center'
-            size_hint_y: 100
-            height: self.texture_size[1]
-            padding_y: 15
-
-        MDLabel:
-            id: white_wins
-            text: "White wins: 0"
-            size_hint_x: None
-            width: 500
-            font_size: 36
-            pos_hint: {"center_x": 0.5}
-
-
-        MDLabel:
-            id: black_wins
-            text: "Black wins: 0"
-            size_hint_x: None
-            width: 500
-            font_size: 36
-            pos_hint: {"center_x": 0.5}
-
-        MDLabel:
-            id: draws
-            text: "Draws: 0"
-            size_hint_x: None
-            width: 500
-            font_size: 36
-            pos_hint: {"center_x": 0.5}
-
-        MDLabel:
-            id: vs_computer
-            text: "vs Computer - You 0 : 0 Computer"
-            size_hint_x: None
-            width: 600
-            font_size: 30
-            pos_hint: {"center_x": 0.5}
-
-        MDRoundFlatIconButton:
-            id: Quit
-            text: "Back"
-            icon: "backburger"
-            size_hint_x: None
-            width: 500
-            font_size: 36
-            pos_hint: {"center_x": 0.5}
-            on_press: app.root.current = "Profile"
-
-
-        Widget:
-            size_hint_y: None
-            height: 10
-
-
-<Account>:
-
-    name: "Account"
-
-    MDCard:
-        size_hint: None, None
-        size: 700, 600
-        pos_hint: {"center_x": 0.5, "center_y": 0.5}
-        elevation: 10
-        padding: 25
-        spacing: 25
-        orientation: 'vertical'
-
-        MDLabel:
-            text: "Account"
-            font_size: 60
-            halign: 'center'
-
-        MDLabel:
-            text: "Local player - games are played on this computer"
-            font_size: 28
-            halign: 'center'
-
-        MDRoundFlatIconButton:
-            text: "Back"
-            icon: "backburger"
-            size_hint_x: None
-            width: 500
-            font_size: 36
-            pos_hint: {"center_x": 0.5}
-            on_press: app.root.current = "Profile"
+    name: 'Menu'
+    PageBg:
+        Hero:
+        Content:
+            padding: dp(56), dp(70), dp(56), dp(44)
+            Heading:
+                text: 'Welcome, ' + app.player_name
+            Muted:
+                text: 'Ready for a game?'
+            Gap:
+                height: dp(22)
+            MenuButton:
+                primary: True
+                icon: 'chess-knight'
+                text: 'Play'
+                sub: 'Challenge a friend or the computer'
+                on_release: app.go('Play')
+            MenuButton:
+                icon: 'account-circle'
+                text: 'Profile'
+                sub: 'Your name, record and stats'
+                on_release: app.go('Profile')
+            MenuButton:
+                icon: 'cog'
+                text: 'Settings'
+                sub: 'Sound, dark mode and colours'
+                on_release: app.go('Settings')
+            Widget:
+            MenuButton:
+                icon: 'logout'
+                text: 'Quit'
+                on_release: app.stop()
 
 <Play>:
+    name: 'Play'
+    PageBg:
+        Hero:
+        Content:
+            BackHeader:
+                title: 'New game'
+            Gap:
+            Section:
+                text: 'OPPONENT'
+            MenuButton:
+                icon: 'account-multiple'
+                text: 'Two Player'
+                sub: 'Pass and play on one computer'
+                on_release: app.open()
+            MenuButton:
+                icon: 'robot-happy-outline'
+                text: 'Computer - Easy'
+                sub: 'Looks 1 move ahead. Good for beginners'
+                on_release: app.open('easy')
+            MenuButton:
+                icon: 'robot-outline'
+                text: 'Computer - Medium'
+                sub: 'Looks 2 moves ahead and follows captures'
+                on_release: app.open('medium')
+            MenuButton:
+                icon: 'robot-angry-outline'
+                text: 'Computer - Hard'
+                sub: 'Looks 3 moves ahead. Good luck!'
+                on_release: app.open('hard')
+            Gap:
+            Section:
+                text: 'PLAY AS (VS COMPUTER)'
+            BoxLayout:
+                size_hint_y: None
+                height: dp(60)
+                spacing: dp(12)
+                MenuButton:
+                    icon: 'chess-king'
+                    text: 'White'
+                    selected: app.play_as == 'white'
+                    on_release: app.set_side('white')
+                MenuButton:
+                    icon: 'chess-king'
+                    text: 'Black'
+                    selected: app.play_as == 'black'
+                    on_release: app.set_side('black')
+            Widget:
 
-    name: "Play"
+<Setting>:
+    name: 'Settings'
+    PageBg:
+        Hero:
+        Content:
+            BackHeader:
+                title: 'Settings'
+            Gap:
+            Section:
+                text: 'GAME'
+            Card:
+                CardIcon:
+                    icon: 'volume-high' if not app.muted else 'volume-off'
+                BoxLayout:
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+                    pos_hint: {'center_y': .5}
+                    Txt:
+                        text: 'Sound effects'
+                        font_name: 'RobotoMedium'
+                        font_size: '18sp'
+                    Muted:
+                        text: 'Move and capture sounds'
+                        font_size: '14sp'
+                Toggle:
+                    active: not app.muted
+                    on_active: app.set_sound(self.active)
+            Gap:
+            Section:
+                text: 'APPEARANCE'
+            Card:
+                CardIcon:
+                    icon: 'weather-night' if app.dark else 'white-balance-sunny'
+                BoxLayout:
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+                    pos_hint: {'center_y': .5}
+                    Txt:
+                        text: 'Dark mode'
+                        font_name: 'RobotoMedium'
+                        font_size: '18sp'
+                    Muted:
+                        text: 'Used for the menu and the game panel'
+                        font_size: '14sp'
+                Toggle:
+                    active: app.dark
+                    on_active: app.set_dark(self.active)
+            Card:
+                CardIcon:
+                    icon: 'palette'
+                BoxLayout:
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+                    pos_hint: {'center_y': .5}
+                    Txt:
+                        text: 'Accent colour'
+                        font_name: 'RobotoMedium'
+                        font_size: '18sp'
+                    Muted:
+                        text: app.accent_name
+                        font_size: '14sp'
+                BoxLayout:
+                    size_hint_x: None
+                    width: dp(5 * 34 + 4 * 8)
+                    spacing: dp(8)
+                    Swatch:
+                        name: 'Orange'
+                        swatch_color: app.hex_rgba(app.accents['Orange'])
+                        on_release: app.set_accent(self.name)
+                    Swatch:
+                        name: 'Red'
+                        swatch_color: app.hex_rgba(app.accents['Red'])
+                        on_release: app.set_accent(self.name)
+                    Swatch:
+                        name: 'Teal'
+                        swatch_color: app.hex_rgba(app.accents['Teal'])
+                        on_release: app.set_accent(self.name)
+                    Swatch:
+                        name: 'Blue'
+                        swatch_color: app.hex_rgba(app.accents['Blue'])
+                        on_release: app.set_accent(self.name)
+                    Swatch:
+                        name: 'Purple'
+                        swatch_color: app.hex_rgba(app.accents['Purple'])
+                        on_release: app.set_accent(self.name)
+            Widget:
+            Muted:
+                text: 'Settings are saved automatically.'
+                font_size: '13sp'
 
-    MDCard:
-        size_hint: None, None
-        size: 700, 680
-        pos_hint: {"center_x": 0.5, "center_y": 0.5}
-        elevation: 10
-        padding: 25
-        spacing: 18
-        orientation: 'vertical'
+<Profile>:
+    name: 'Profile'
+    PageBg:
+        Hero:
+        Content:
+            BackHeader:
+                title: 'Profile'
+            Gap:
+            Card:
+                height: dp(104)
+                Widget:
+                    size_hint: None, None
+                    size: dp(64), dp(64)
+                    pos_hint: {'center_y': .5}
+                    canvas:
+                        Color:
+                            rgba: app.accent_color
+                        Ellipse:
+                            pos: self.pos
+                            size: self.size
+                    Label:
+                        center: self.parent.center
+                        size: self.parent.size
+                        text: (app.player_name[:1] or 'P').upper()
+                        font_name: 'RobotoBlack'
+                        font_size: '30sp'
+                        color: 1, 1, 1, 1
+                BoxLayout:
+                    orientation: 'vertical'
+                    size_hint_y: None
+                    height: self.minimum_height
+                    pos_hint: {'center_y': .5}
+                    Txt:
+                        text: app.player_name
+                        font_name: 'RobotoBlack'
+                        font_size: '24sp'
+                    Muted:
+                        text: 'Local player - ' + str(app.stats.get('games', 0)) + ' games played'
+            GridLayout:
+                cols: 3
+                spacing: dp(12)
+                size_hint_y: None
+                height: dp(128)
+                StatTile:
+                    icon: 'trophy-outline'
+                    value: str(app.stats.get('player_wins', 0))
+                    label: 'Wins vs computer'
+                StatTile:
+                    icon: 'robot-outline'
+                    value: str(app.stats.get('computer_wins', 0))
+                    label: 'Losses vs computer'
+                StatTile:
+                    icon: 'percent-outline'
+                    value: str(app.stats.get('win_rate', '-'))
+                    label: 'Win rate'
+            Gap:
+            MenuButton:
+                icon: 'chart-box-outline'
+                text: 'All stats'
+                sub: 'Every result, two player and vs computer'
+                on_release: app.go('Stats')
+            MenuButton:
+                icon: 'account-edit-outline'
+                text: 'Account'
+                sub: 'Change your player name'
+                on_release: app.go('Account')
+            Widget:
 
-        MDLabel:
-            text: "Choose a game"
-            font_size: 50
-            halign: 'center'
+<Stats>:
+    name: 'Stats'
+    PageBg:
+        Hero:
+        Content:
+            BackHeader:
+                title: 'Stats'
+                back: 'Profile'
+            Gap:
+            GridLayout:
+                cols: 2
+                spacing: dp(12)
+                size_hint_y: None
+                height: dp(3 * 128 + 2 * 12)
+                StatTile:
+                    icon: 'chess-pawn'
+                    value: str(app.stats.get('games', 0))
+                    label: 'Games finished'
+                StatTile:
+                    icon: 'scale-balance'
+                    value: str(app.stats.get('draw', 0))
+                    label: 'Draws'
+                StatTile:
+                    icon: 'chess-king'
+                    value: str(app.stats.get('white', 0))
+                    label: 'Won by White'
+                StatTile:
+                    icon: 'chess-king'
+                    value: str(app.stats.get('black', 0))
+                    label: 'Won by Black'
+                StatTile:
+                    icon: 'trophy-outline'
+                    value: str(app.stats.get('player_wins', 0)) + ' - ' + str(app.stats.get('computer_wins', 0))
+                    label: 'You - Computer'
+                StatTile:
+                    icon: 'percent-outline'
+                    value: str(app.stats.get('win_rate', '-'))
+                    label: 'Win rate vs computer'
+            Widget:
+            MenuButton:
+                icon: 'delete-outline'
+                text: 'Reset stats'
+                on_release: app.reset_stats()
 
-        MDRoundFlatIconButton:
-            text: "Two Player"
-            icon: "account-multiple"
-            size_hint_x: None
-            width: 500
-            font_size: 32
-            pos_hint: {"center_x": 0.5}
-            on_press: app.open()
-
-        MDRoundFlatIconButton:
-            text: "vs Computer - Easy"
-            icon: "robot-happy"
-            size_hint_x: None
-            width: 500
-            font_size: 32
-            pos_hint: {"center_x": 0.5}
-            on_press: app.open("easy")
-
-        MDRoundFlatIconButton:
-            text: "vs Computer - Medium"
-            icon: "robot"
-            size_hint_x: None
-            width: 500
-            font_size: 32
-            pos_hint: {"center_x": 0.5}
-            on_press: app.open("medium")
-
-        MDRoundFlatIconButton:
-            text: "vs Computer - Hard"
-            icon: "robot-angry"
-            size_hint_x: None
-            width: 500
-            font_size: 32
-            pos_hint: {"center_x": 0.5}
-            on_press: app.open("hard")
-
-        MDRoundFlatIconButton:
-            id: side
-            text: "Playing as: White"
-            icon: "chess-king"
-            size_hint_x: None
-            width: 500
-            font_size: 32
-            pos_hint: {"center_x": 0.5}
-            on_press: app.toggle_side()
-
-        MDRoundFlatIconButton:
-            text: "Back"
-            icon: "backburger"
-            size_hint_x: None
-            width: 500
-            font_size: 32
-            pos_hint: {"center_x": 0.5}
-            on_press: app.root.current = "Menu"
+<Account>:
+    name: 'Account'
+    PageBg:
+        Hero:
+        Content:
+            BackHeader:
+                title: 'Account'
+                back: 'Profile'
+            Gap:
+            Section:
+                text: 'PLAYER NAME'
+            TextInput:
+                id: name_input
+                multiline: False
+                size_hint_y: None
+                height: dp(56)
+                font_size: '18sp'
+                padding: dp(18), dp(16)
+                background_normal: ''
+                background_active: ''
+                background_color: 0, 0, 0, 0
+                canvas.before:
+                    Color:
+                        rgba: app.surface_color
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(14)]
+                    Color:
+                        rgba: app.accent_color if self.focus else (0, 0, 0, 0)
+                    Line:
+                        rounded_rectangle: (self.x, self.y, self.width, self.height, dp(14))
+                        width: dp(1.5)
+                foreground_color: app.text_color
+                cursor_color: app.accent_color
+                hint_text: 'Enter your name'
+                hint_text_color: app.muted_color
+                on_text_validate: app.save_name(self.text)
+            Muted:
+                text: 'Shown on the menu and in the game panel (max 20 characters).'
+                font_size: '13sp'
+            Gap:
+            MenuButton:
+                primary: True
+                icon: 'content-save-outline'
+                text: 'Save'
+                on_release: app.save_name(name_input.text)
+            Widget:

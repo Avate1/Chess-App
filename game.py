@@ -17,19 +17,32 @@ from ai import AI, PIECE_VALUES
 
 # panel colours
 PANEL_BG = (30, 32, 38)
-PANEL_CARD = (44, 47, 56)
-TEXT = (232, 232, 236)
-MUTED_TEXT = (150, 154, 165)
+PANEL_CARD = (42, 45, 53)
+TEXT = (236, 236, 240)
+MUTED_TEXT = (154, 158, 170)
 ACCENT = (255, 152, 0)
-BUTTON = (58, 62, 74)
-BUTTON_HOVER = (78, 83, 98)
+BUTTON = (53, 57, 68)
+BUTTON_HOVER = (68, 73, 87)
+
+
+def set_palette(accent=None, light=False):
+    """Matches the game panel to the colours chosen in the menu settings."""
+    global PANEL_BG, PANEL_CARD, TEXT, MUTED_TEXT, ACCENT, BUTTON, BUTTON_HOVER
+    if accent:
+        accent = accent.lstrip("#")
+        ACCENT = tuple(int(accent[i:i + 2], 16) for i in (0, 2, 4))
+    if light:
+        PANEL_BG, PANEL_CARD = (243, 244, 247), (255, 255, 255)
+        TEXT, MUTED_TEXT = (30, 32, 38), (107, 112, 128)
+        BUTTON, BUTTON_HOVER = (226, 229, 236), (211, 215, 224)
 
 PROMOTION_ORDER = ['queen', 'rook', 'bishop', 'knight']
 ANIMATION_TIME = 0.15  # seconds a piece takes to slide to its new square
 
 
 class Game:
-    def __init__(self, muted=False, ai_color=None, ai_level='medium'):
+    def __init__(self, muted=False, ai_color=None, ai_level='medium', player_name='Player'):
+        self.player_name = player_name
         self.muted = muted
         self.config = Config(muted)
         self.ai_color = ai_color          # None = two player, otherwise the colour the computer plays
@@ -273,7 +286,7 @@ class Game:
 
     def show_selected(self, surface):
         if self.selected:
-            self.highlight(surface, self.selected[0], self.selected[1], (255, 152, 0, 120))
+            self.highlight(surface, self.selected[0], self.selected[1], (*ACCENT, 120))
 
     def show_check(self, surface):
         if self.in_check:
@@ -414,14 +427,14 @@ class Game:
         # title + mode
         surface.blit(f['title'].render('Castle Creeper', True, ACCENT), (x, 14))
         if self.ai_color:
-            mode = f'vs Computer ({self.ai_level.capitalize()})'
+            mode = f'{self.player_name} vs Computer ({self.ai_level.capitalize()})'
         else:
             mode = 'Two Player'
         surface.blit(f['small'].render(mode, True, MUTED_TEXT), (x, 56))
 
         # whose turn
         card = pygame.Rect(x, 86, width, 56)
-        pygame.draw.rect(surface, PANEL_CARD, card, border_radius=10)
+        pygame.draw.rect(surface, PANEL_CARD, card, border_radius=14)
         dot = (245, 245, 245) if self.next_player == 'white' else (20, 20, 20)
         pygame.draw.circle(surface, dot, (card.x + 26, card.centery), 12)
         pygame.draw.circle(surface, MUTED_TEXT, (card.x + 26, card.centery), 12, 2)
@@ -461,7 +474,7 @@ class Game:
         # move list
         list_top = y + 6
         list_rect = pygame.Rect(x, list_top, width, 560 - list_top)
-        pygame.draw.rect(surface, PANEL_CARD, list_rect, border_radius=10)
+        pygame.draw.rect(surface, PANEL_CARD, list_rect, border_radius=14)
         surface.blit(f['bold'].render('Moves', True, TEXT), (x + 12, list_top + 8))
         line_h = 24
         max_lines = (list_rect.height - 44) // line_h
@@ -487,8 +500,14 @@ class Game:
         for i, (label, action) in enumerate(labels):
             rect = pygame.Rect(x + (i % 2) * (bw + gap), 578 + (i // 2) * (bh + gap), bw, bh)
             hover = rect.collidepoint(self.mouse_pos)
-            pygame.draw.rect(surface, BUTTON_HOVER if hover else BUTTON, rect, border_radius=8)
-            text = f['small'].render(label, True, TEXT)
+            if action == 'new':  # main button uses the accent colour, like the menu's Play button
+                color = tuple(min(255, c + 25) for c in ACCENT) if hover else ACCENT
+                text_color = (255, 255, 255)
+            else:
+                color = BUTTON_HOVER if hover else BUTTON
+                text_color = TEXT
+            pygame.draw.rect(surface, color, rect, border_radius=12)
+            text = f['bold' if action == 'new' else 'small'].render(label, True, text_color)
             surface.blit(text, text.get_rect(center=rect.center))
             self.buttons.append((rect, action))
 

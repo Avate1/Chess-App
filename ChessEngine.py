@@ -4,17 +4,17 @@ import sys
 import pygame
 
 from const import *
-from game import Game
+from game import Game, set_palette
 
 
 class Main:
 
-    def __init__(self, muted=False, ai_color=None, ai_level='medium'):
+    def __init__(self, muted=False, ai_color=None, ai_level='medium', player_name='Player'):
         pygame.init()
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
         pygame.display.set_caption('Castle Creeper - Chess')
         self.clock = pygame.time.Clock()
-        self.game = Game(muted, ai_color, ai_level)
+        self.game = Game(muted, ai_color, ai_level, player_name)
 
     def mainloop(self):
         screen = self.screen
@@ -102,7 +102,11 @@ if __name__ == '__main__':
     parser.add_argument('--mute', action='store_true', help='start with sound off')
     parser.add_argument('--ai', choices=['white', 'black'], help='colour the computer plays')
     parser.add_argument('--level', choices=list(AI_LEVELS), default='medium', help='computer difficulty')
+    parser.add_argument('--accent', help='accent colour as hex, e.g. FF9800')
+    parser.add_argument('--light', action='store_true', help='light panel instead of dark')
+    parser.add_argument('--name', default='Player', help='player name shown in the panel')
     args = parser.parse_args()
 
-    main = Main(muted=args.mute, ai_color=args.ai, ai_level=args.level)
+    set_palette(args.accent, args.light)
+    main = Main(muted=args.mute, ai_color=args.ai, ai_level=args.level, player_name=args.name)
     main.mainloop()
