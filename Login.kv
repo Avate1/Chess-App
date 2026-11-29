@@ -1,0 +1,291 @@
+WindowManager:
+
+    Menu:
+    Setting:
+    Play:
+    Profile:
+    Stats:
+    Account:
+
+
+
+
+
+
+
+
+
+
+<Menu>:
+    name: "Menu"
+    MDCard:
+        size_hint: None, None
+        size: 700, 600
+        pos_hint: {"center_x": 0.5, "center_y": 0.5}
+        elevation: 10
+        padding: 25
+        spacing: 25
+        orientation: 'vertical'
+
+        MDLabel:
+            id: welcome_label
+            font_style: 'H1'
+            text: "CASTLE CREEPER"
+            font_size: 65
+            halign: 'center'
+            size_hint_y: 100
+            height: self.texture_size[1]
+            padding_y: 15
+
+        MDRoundFlatIconButton:
+            id: Play
+            text: "Play"
+            icon: "chess-queen"
+            size_hint_x: None
+            width: 500
+            font_size: 36
+            pos_hint: {"center_x": 0.5}
+            on_press: app.open()
+
+
+
+
+
+        MDRoundFlatIconButton:
+            id: config
+            text: "Settings"
+
+            icon: "cog"
+
+            size_hint_x: None
+            width: 500
+            font_size: 36
+            on_press: app.root.current = "Settings"
+            pos_hint: {"center_x": 0.5}
+
+
+
+        MDRoundFlatIconButton:
+        MDRoundFlatIconButton:
+            id: profile
+            text: "Profile"
+            icon: "account"
+            size_hint_x: None
+            width: 500
+            font_size: 36
+            on_press: app.root.current = "Profile"
+            pos_hint: {"center_x": 0.5}
+
+        MDRoundFlatIconButton:
+            id: Quit
+            text: "Quit"
+            icon: "alpha-x-box"
+            size_hint_x: None
+            width: 500
+            font_size: 36
+            pos_hint: {"center_x": 0.5}
+            on_press: app.stop()
+
+<Setting>:
+    name: "Settings"
+    MDCard:
+        size_hint: None, None
+        size: 700, 600
+        pos_hint: {"center_x": 0.5, "center_y": 0.5}
+        elevation: 10
+        padding: 25
+        spacing: 25
+        orientation: 'vertical'
+
+        MDLabel:
+            id: welcome_label
+            font_style: 'H1'
+            text: "Settings"
+            font_size: 65
+            halign: 'center'
+            size_hint_y: 0
+
+        MDRoundFlatIconButton:
+            id: Mute
+            text: "Mute"
+            icon: "volume-mute"
+            size_hint_x: None
+            width: 500
+            font_size: 50
+            pos_hint: {"center_x": 0.5}
+            on_press: app.toggle_mute()
+
+
+        MDRoundFlatIconButton:
+            id: theme
+            text: "Theme"
+
+            icon: "lightbulb-on"
+
+            size_hint_x: None
+            width: 500
+            font_size: 50
+            on_release: app.switch_theme_style()
+            pos_hint: {"center_x": 0.5}
+
+
+        MDRoundFlatIconButton:
+            id: Quit
+            text: "Back"
+            icon: "backburger"
+            size_hint_x: None
+            width: 500
+            font_size: 50
+            pos_hint: {"center_x": 0.5}
+            on_press: app.root.current = "Menu"
+
+<Profile>:
+
+    name: "Profile"
+
+    MDCard:
+        size_hint: None, None
+        size: 700, 600
+        pos_hint: {"center_x": 0.5, "center_y": 0.5}
+        elevation: 10
+        padding: 25
+        spacing: 25
+        orientation: 'vertical'
+
+        MDLabel:
+            id: welcome_label
+            text: "Profile"
+            font_size: 60
+            halign: 'center'
+            size_hint_y: 100
+            height: self.texture_size[1]
+            padding_y: 15
+
+        MDRoundFlatIconButton:
+            id: user
+            text: "Account"
+            icon: "account-box"
+            size_hint_x: None
+            width: 500
+            font_size: 50
+            pos_hint: {"center_x": 0.5, "center_y": 0.7}
+            on_press: app.root.current = "Account"
+
+        MDRoundFlatIconButton:
+            id: stats
+            text: "Stats"
+            icon: "chart-bar"
+            size_hint_x: None
+            width: 500
+            font_size: 50
+            pos_hint: {"center_x": 0.5}
+            on_press: app.root.current = "Stats"
+
+
+        MDRoundFlatIconButton:
+            id: Quit
+            text: "Back"
+            icon: "backburger"
+            size_hint_x: None
+            width: 500
+            font_size: 50
+            pos_hint: {"center_x": 0.5}
+            on_press: app.root.current = "Menu"
+        Widget:
+            size_hint_y: None
+            height: 10
+
+<Stats>:
+
+    name: "Stats"
+
+    MDCard:
+        size_hint: None, None
+        size: 700, 600
+        pos_hint: {"center_x": 0.5, "center_y": 0.5}
+        elevation: 10
+        padding: 25
+        spacing: 25
+        orientation: 'vertical'
+
+        MDLabel:
+            id: welcome_label
+            text: "Stats: "
+            font_size: 40
+            halign: 'center'
+            size_hint_y: 100
+            height: self.texture_size[1]
+            padding_y: 15
+
+        MDLabel:
+            id: white_wins
+            text: "White wins: 0"
+            size_hint_x: None
+            width: 500
+            font_size: 36
+            pos_hint: {"center_x": 0.5}
+
+
+        MDLabel:
+            id: black_wins
+            text: "Black wins: 0"
+            size_hint_x: None
+            width: 500
+            font_size: 36
+            pos_hint: {"center_x": 0.5}
+
+        MDLabel:
+            id: draws
+            text: "Draws: 0"
+            size_hint_x: None
+            width: 500
+            font_size: 36
+            pos_hint: {"center_x": 0.5}
+
+        MDRoundFlatIconButton:
+            id: Quit
+            text: "Back"
+            icon: "backburger"
+            size_hint_x: None
+            width: 500
+            font_size: 36
+            pos_hint: {"center_x": 0.5}
+            on_press: app.root.current = "Profile"
+
+
+        Widget:
+            size_hint_y: None
+            height: 10
+
+
+<Account>:
+
+    name: "Account"
+
+    MDCard:
+        size_hint: None, None
+        size: 700, 600
+        pos_hint: {"center_x": 0.5, "center_y": 0.5}
+        elevation: 10
+        padding: 25
+        spacing: 25
+        orientation: 'vertical'
+
+        MDLabel:
+            text: "Account"
+            font_size: 60
+            halign: 'center'
+
+        MDLabel:
+            text: "Local player - games are played on this computer"
+            font_size: 28
+            halign: 'center'
+
+        MDRoundFlatIconButton:
+            text: "Back"
+            icon: "backburger"
+            size_hint_x: None
+            width: 500
+            font_size: 36
+            pos_hint: {"center_x": 0.5}
+            on_press: app.root.current = "Profile"
